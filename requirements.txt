@@ -1,0 +1,8 @@
+torch==2.15.0
+numpy==2.4.6
+opencv-python==5.0.0.93
+einops==0.8.2
+mujoco==3.3.0
+gymnasium==1.4.0
+PyOpenGL==3.1.10
+metaworld @ git+https://github.com/Farama-Foundation/Metaworld.git@c0dafaf1557f31cad3b96ba2b62462f45638f5a5
