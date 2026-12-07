@@ -7,14 +7,6 @@ from scripts.encoders import InstructionGRU, PoolAndProject, StateMLP
 
 
 class FiLM(nn.Module):
-    """
-    Scales and shifts every channel of a conv output, using the instruction.
-
-    gamma, beta = Linear(instruction vector)      one gamma and one beta per channel
-    output      = x * (1 + gamma) + beta
-
-    1 + gamma is used so that a layer starts close to "no change" (gamma near 0 at the start of training).
-    """
 
     def __init__(self, channels):
         super().__init__()
