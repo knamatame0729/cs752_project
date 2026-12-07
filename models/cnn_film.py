@@ -6,11 +6,29 @@ from einops import rearrange
 from scripts.encoders import InstructionGRU, PoolAndProject, StateMLP
 
 
-def film(x, gamma, beta):
-    """x (B, C, H, W), gamma and beta (B, C): scale and shift every channel."""
-    gamma = rearrange(gamma, "b c -> b c 1 1")
-    beta = rearrange(beta, "b c -> b c 1 1")
-    return x * (1 + gamma) + beta
+class FiLM(nn.Module):
+    """
+    Scales and shifts every channel of a conv output, using the instruction.
+
+    gamma, beta = Linear(instruction vector)      one gamma and one beta per channel
+    output      = x * (1 + gamma) + beta
+
+    1 + gamma is used so that a layer starts close to "no change" (gamma near 0 at the start of training).
+    """
+
+    def __init__(self, channels):
+        super().__init__()
+        self.channels = channels
+        self.make_gamma_beta = nn.Linear(128, 2 * channels)    # the network that makes gamma and beta
+
+    def forward(self, x, instruction_vector):
+        # x: (B, C, H, W), instruction_vector: (B, 128)
+        gamma_beta = self.make_gamma_beta(instruction_vector)  # (B, 2C)
+        gamma = gamma_beta[:, :self.channels]                  # (B, C) first half
+        beta = gamma_beta[:, self.channels:]                   # (B, C) second half
+        gamma = rearrange(gamma, "b c -> b c 1 1")
+        beta = rearrange(beta, "b c -> b c 1 1")
+        return x * (1 + gamma) + beta
 
 
 class FiLMImageEncoder(nn.Module):
@@ -19,21 +37,18 @@ class FiLMImageEncoder(nn.Module):
     def __init__(self):
         super().__init__()
         self.conv1 = nn.Conv2d(3, 32, kernel_size=5, stride=2, padding=2)     # 64x64 -> 32x32
+        self.film1 = FiLM(32)
         self.conv2 = nn.Conv2d(32, 64, kernel_size=3, stride=2, padding=1)    # 32x32 -> 16x16
+        self.film2 = FiLM(64)
         self.conv3 = nn.Conv2d(64, 128, kernel_size=3, stride=2, padding=1)   # 16x16 -> 8x8
-        self.film = nn.Linear(128, 448)                                       # gammas and betas
+        self.film3 = FiLM(128)
         self.pool = PoolAndProject()
 
     def forward(self, image, instruction_vector):
-        f = self.film(instruction_vector)                       # (B, 448)
-        gamma1, beta1 = f[:, 0:32], f[:, 32:64]                 # for conv1 (32 channels)
-        gamma2, beta2 = f[:, 64:128], f[:, 128:192]             # for conv2 (64 channels)
-        gamma3, beta3 = f[:, 192:320], f[:, 320:448]            # for conv3 (128 channels)
-
-        x = F.relu(film(self.conv1(image), gamma1, beta1))      # (B, 32, 32, 32)
-        x = F.relu(film(self.conv2(x), gamma2, beta2))          # (B, 64, 16, 16)
-        x = F.relu(film(self.conv3(x), gamma3, beta3))          # (B, 128, 8, 8)
-        return self.pool(x)                                     # (B, 128)
+        x = F.relu(self.film1(self.conv1(image), instruction_vector))   # (B, 32, 32, 32)
+        x = F.relu(self.film2(self.conv2(x), instruction_vector))       # (B, 64, 16, 16)
+        x = F.relu(self.film3(self.conv3(x), instruction_vector))       # (B, 128, 8, 8)
+        return self.pool(x)                                             # (B, 128)
 
 
 class Network(nn.Module):
