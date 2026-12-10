@@ -58,8 +58,8 @@ class InstructionGRU(nn.Module):
 
     def forward(self, words):
         outputs, _ = self.gru(self.embed(words))              # (B, 9, 128), one output per word
-        num_real_words = (words != PAD_ID).sum(dim=1)         # (B,)
-        last_word = num_real_words - 1                        # index of the last real word
+        num_real_words = (words != PAD_ID).sum(dim=1)         
+        last_word = num_real_words - 1                        
         batch_index = torch.arange(len(words), device=words.device)
         return self.ln(outputs[batch_index, last_word])       # (B, 128)
 
@@ -69,12 +69,14 @@ class StateMLP(nn.Module):
 
     def __init__(self):
         super().__init__()
-        self.fc1 = nn.Linear(8, 64)
-        self.fc2 = nn.Linear(64, 128)
+        self.hidden_layer = nn.Linear(8, 64)
+        self.output_layer = nn.Linear(64, 128)
         self.ln = nn.LayerNorm(128)
 
     def forward(self, state):
-        return self.ln(self.fc2(F.relu(self.fc1(state))))
+        x = F.relu(self.hidden_layer(state))     # (B, 64)
+        x = self.output_layer(x)                 # (B, 128)
+        return self.ln(x)
 
 
 def count_parameters(model):

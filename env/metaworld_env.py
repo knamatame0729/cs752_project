@@ -1,10 +1,8 @@
 import os
 
-# Headless rendering must be set up before MuJoCo and MetaWorld are imported.
+
 os.environ.setdefault("MUJOCO_GL", "egl")
 os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
-# Our machine uses the Mesa EGL driver installed with Anaconda. If that folder does not exist,
-# nothing is set here and the system's default EGL driver is used.
 MESA_EGL_DIR = os.path.expanduser("~/anaconda3/share/glvnd/egl_vendor.d")
 if os.path.isdir(MESA_EGL_DIR):
     os.environ.setdefault("__EGL_VENDOR_LIBRARY_DIRS", MESA_EGL_DIR)
@@ -12,7 +10,7 @@ if os.path.isdir(MESA_EGL_DIR):
 
 import cv2
 import gymnasium as gym
-import metaworld  # noqa: F401  (registers the MetaWorld environments)
+import metaworld  
 import mujoco
 import numpy as np
 
@@ -25,12 +23,12 @@ TASKS = {
 MAX_STEPS = 150
 IMAGE_SIZE = 64
 GREEN = [0.0, 0.8, 0.0, 1.0]
-REACH_OBJECT_TOLERANCE = 0.02      # metres the object may move in a reach episode
+REACH_OBJECT_TOLERANCE = 0.02
 
-# Instruction -> word IDs. The vocabulary is fixed: <pad>, <unk> and the 11 words of the instructions.
+# Instruction -> word IDs
 VOCAB = {"<pad>": 0, "<unk>": 1, "reach": 2, "the": 3, "goal": 4, "push": 5, "object": 6,
          "to": 7, "pick": 8, "and": 9, "place": 10, "it": 11, "at": 12}
-MAX_WORDS = 9      # the longest instruction ("pick the object and place it at the goal")
+MAX_WORDS = 9    
 
 
 def encode_instruction(instruction):
@@ -94,7 +92,6 @@ class MetaWorldMT1Wrapper:
         metaworld_success = bool(info.get("success", 0))
 
         if self.task == "reach-v3":
-            # MetaWorld's reach success means the hand is within 5 cm of the goal.
             if metaworld_success:
                 self.hand_reached = True
             distance_moved = np.linalg.norm(self._object_position(obs) - self.object_start)

@@ -13,11 +13,15 @@ class Network(nn.Module):
 
     def __init__(self, vocab_size):
         super().__init__()
+
+        # Make condition features
         self.image_encoder = ImageEncoder()
         self.instruction_encoder = InstructionGRU(vocab_size)
         self.state_encoder = StateMLP()
-        self.fc1 = nn.Linear(384, 256)
-        self.fc2 = nn.Linear(256, 4)
+
+        # Predict action
+        self.hidden_layer = nn.Linear(384, 256)
+        self.action_layer = nn.Linear(256, 4)
 
     def forward(self, images, words, states):
         """images (B, 1, 3, 64, 64), words (B, 9), states (B, 1, 8) -> actions (B, 1, 4)"""
@@ -29,6 +33,8 @@ class Network(nn.Module):
         state_vector = self.state_encoder(state)               # (B, 128)
 
         x = torch.cat([image_vector, instruction_vector, state_vector], dim=1)   # (B, 384)
-        x = F.relu(self.fc1(x))                                # (B, 256)
-        action = self.fc2(x)                                   # (B, 4)
+
+        x = F.relu(self.hidden_layer(x))                       # (B, 256)
+        action = self.action_layer(x)                          # (B, 4)
+        
         return rearrange(action, "b a -> b 1 a")   # (B, 1, 4)
